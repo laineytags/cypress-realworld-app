@@ -33,6 +33,14 @@ router.get(
 
     const account = getBankAccountById(bankAccountId);
 
+    // Permission: account owner only
+    /* istanbul ignore next */
+    if (!account || account.userId !== req.user?.id) {
+      return res.status(403).send({
+        error: "Forbidden",
+      });
+    }
+
     res.status(200);
     res.json({ account });
   }
@@ -55,7 +63,17 @@ router.delete(
   (req, res) => {
     const { bankAccountId } = req.params;
 
-    const account = removeBankAccountById(bankAccountId);
+    const account = getBankAccountById(bankAccountId);
+
+    // Permission: account owner only
+    /* istanbul ignore next */
+    if (!account || account.userId !== req.user?.id) {
+      return res.status(403).send({
+        error: "Forbidden",
+      });
+    }
+
+    removeBankAccountById(bankAccountId);
 
     res.status(200);
     res.json({ account });

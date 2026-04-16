@@ -9,7 +9,7 @@ const router = express.Router();
 
 // Routes
 //GET /contacts/:username
-router.get("/:username", (req, res) => {
+router.get("/:username", ensureAuthenticated, (req, res) => {
   const { username } = req.params;
 
   const contacts = getContactsByUsername(username);

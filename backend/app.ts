@@ -1,7 +1,10 @@
+import crypto from "crypto";
 import express from "express";
 import { join } from "path";
+import helmet from "helmet";
 import logger from "morgan";
 import passport from "passport";
+import rateLimit from "express-rate-limit";
 import session from "express-session";
 import bodyParser from "body-parser";
 import cors from "cors";
@@ -50,17 +53,25 @@ if (global.__coverage__) {
   require("@cypress/code-coverage/middleware/express")(app);
 }
 
+app.use(helmet());
 app.use(cors(corsOption));
 app.use(logger("dev"));
 app.use(bodyParser.urlencoded({ extended: false }));
 app.use(bodyParser.json());
 
+const sessionSecret = process.env.SESSION_SECRET || crypto.randomBytes(32).toString("hex");
+
 app.use(
   session({
-    secret: "session secret",
+    secret: sessionSecret,
     resave: false,
     saveUninitialized: false,
     unset: "destroy",
+    cookie: {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+    },
   })
 );
 app.use(passport.initialize());
@@ -95,10 +106,23 @@ if (process.env.VITE_GOOGLE) {
   app.use(checkGoogleJwt);
 }
 
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 10, // limit each IP to 10 login attempts per window
+  message: { error: "Too many login attempts, please try again later" },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+app.use("/login", loginLimiter);
+
 app.get("/", (req, res) => {
   res.send("Cypress Realworld App - backend");
 });
-app.use("/graphql", gqlPlaygroundRoutes);
+
+/* istanbul ignore next */
+if (process.env.NODE_ENV === "test" || process.env.NODE_ENV === "development") {
+  app.use("/graphql", gqlPlaygroundRoutes);
+}
 app.use(
   "/graphql",
   graphqlHandler({
