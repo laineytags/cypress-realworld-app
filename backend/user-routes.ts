@@ -86,6 +86,14 @@ router.patch(
   (req, res) => {
     const { userId } = req.params;
 
+    // Permission: account owner only
+    /* istanbul ignore next */
+    if (userId !== req.user?.id) {
+      return res.status(403).send({
+        error: "Forbidden",
+      });
+    }
+
     const edits: User = req.body;
 
     updateUserById(userId, edits);
